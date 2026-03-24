@@ -29,9 +29,14 @@ Open **Anaconda Prompt** and run these commands:
 ```bash
 conda create -y -n diann-py python=3.12
 conda activate diann-py
-conda install -c conda-forge jupyterlab pandas numpy scipy scikit-learn matplotlib statsmodels pyarrow seaborn openpyxl plotly rpy2 -y
+conda install -c conda-forge jupyterlab pandas numpy scipy scikit-learn matplotlib statsmodels pyarrow seaborn openpyxl plotly -y
+pip install rpy2
 python -m ipykernel install --user --name diann-py --display-name "Python (diann-py)"
 ```
+
+> **Note:** rpy2 is installed via pip, not conda. Using `conda install rpy2` would pull in
+> conda-forge's `r-base` as a dependency, which has a known bug on Windows (`stats.dll` fails to load).
+> Installing rpy2 via pip avoids this — it connects to your separately installed CRAN R instead.
 
 ### 2. Optional: Install R for Advanced Statistics
 
@@ -45,50 +50,47 @@ The pipeline will automatically fall back to Python's scipy t-test method if R i
 
 #### 2a. Install R for Windows
 
+> **Important:** Install R from CRAN (the official source), not from conda-forge.
+> The conda-forge `r-base` Windows package has a known bug where `stats.dll` fails to load.
+
 1. Download R from: https://cran.r-project.org/bin/windows/base/
-2. Run the installer (R-4.4.x-win.exe or newer)
+2. Run the installer (R-4.3.x recommended; R-4.4.x also works)
 3. Use these settings:
-   - Installation path: Default (e.g., `C:\Program Files\R\R-4.4.2`)
+   - Installation path: Default (e.g., `C:\Program Files\R\R-4.3.2`)
    - Select components: **Full installation** (default)
    - Startup options: Default (No customization needed)
    - Start Menu shortcuts: Yes (default)
 4. Complete installation and close installer
 
-#### 2b. Install Bioconductor and limma Package
+#### 2b. Set R_HOME for the Conda Environment
 
-Open **Anaconda Prompt** and run these commands:
+rpy2 needs to know where R is installed. Set the `R_HOME` environment variable:
 
 ```bash
-# Activate your environment
 conda activate diann-py
-
-# Launch R console
-R
+conda env config vars set R_HOME="C:\Program Files\R\R-4.3.2" -n diann-py
+conda activate diann-py
 ```
 
-You should see the R prompt (`>`). Now run these commands **inside R**:
+Replace `R-4.3.2` with your actual R version folder name.
 
-```r
-# Install Bioconductor package manager (first time only)
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+> **Why is this needed?** Jupyter notebook kernels don't always inherit the system PATH,
+> so rpy2 may not find R automatically. Setting `R_HOME` explicitly ensures it works
+> in all contexts (command line, VS Code, JupyterLab).
 
-# Install limma package
-BiocManager::install("limma")
+#### 2c. Install Bioconductor and limma Package
 
-# Verify installation
-library(limma)
+Open **Anaconda Prompt** and run:
 
-# If you see "Welcome to limma..." message, installation succeeded!
-# Exit R console
-q()
+```bash
+conda activate diann-py
+Rscript -e "install.packages('BiocManager', repos='https://cloud.r-project.org')"
+Rscript -e "BiocManager::install('limma', ask=FALSE)"
 ```
 
-When prompted "Save workspace image?", type `n` and press Enter.
+#### 2d. Verify R Integration
 
-#### 2c. Verify R Integration
-
-Back in **Anaconda Prompt** (not R console), test the integration:
+Test the full chain — rpy2 connecting to R and loading limma:
 
 ```bash
 conda activate diann-py
@@ -98,10 +100,12 @@ python -c "from rpy2.robjects.packages import importr; limma = importr('limma');
 If you see "limma available via rpy2!" without errors, R integration is working correctly.
 
 **Troubleshooting R Installation:**
-- If R console won't launch: Verify R is in system PATH or use full path (e.g., `"C:\Program Files\R\R-4.4.2\bin\R.exe"`)
-- If BiocManager install fails: Check internet connection, or try different CRAN mirror in R: `chooseCRANmirror()`
-- If rpy2 can't find R: Restart your computer after R installation
-- If limma import fails: Ensure you installed limma in the same R installation that rpy2 detects
+- **rpy2 can't find R / crashes on import:** Verify `R_HOME` is set correctly: `conda env config vars list -n diann-py`
+- **"stats" package not found at startup:** Your R installation may be corrupted. Reinstall R from CRAN (not conda-forge).
+- **R console won't launch:** Verify R is in system PATH or use full path (e.g., `"C:\Program Files\R\R-4.3.2\bin\R.exe"`)
+- **BiocManager install fails:** Check internet connection, or try different CRAN mirror in R: `chooseCRANmirror()`
+- **limma import fails:** Ensure you installed limma in the same R installation that `R_HOME` points to
+- **"make: command not found" warnings:** These are harmless and can be ignored — rpy2 falls back to direct DLL loading on Windows
 
 ### 3. Install DIA-NN
 
@@ -139,7 +143,7 @@ Test your installation by opening **Anaconda Prompt** and running:
 conda activate diann-py
 jupyter lab --version
 python -c "import pyarrow; print('pyarrow:', pyarrow.__version__)"
-python -c "import rpy2; print('rpy2:', rpy2.__version__)"
+python -c "import rpy2; print('rpy2 installed')"
 ```
 
 You should see version numbers without errors.
@@ -151,6 +155,9 @@ python -c "from rpy2.robjects.packages import importr; importr('limma'); print('
 ```
 
 If all tests pass, close the prompt - setup is complete.
+
+> **Note:** You may see "make: command not found" and "R was not built as a library" warnings
+> during rpy2 import. These are harmless on Windows and do not affect functionality.
 
 ---
 
@@ -168,11 +175,11 @@ If all tests pass, close the prompt - setup is complete.
 - Check DIA-NN path is correct in notebook CONFIG cell
 
 **"rpy2" import error:**
-- Install: `conda install -c conda-forge rpy2 -y`
-- If persists, ensure R is installed (see Step 2)
+- Install: `pip install rpy2` (not conda)
+- Ensure R is installed from CRAN (see Step 2)
 
 **limma not available / R integration fails:**
-- Verify R is installed: Run `R --version` in Anaconda Prompt
-- Reinstall limma: Launch R console and run `BiocManager::install("limma")`
-- Restart computer after R installation
+- Verify `R_HOME` is set: `conda env config vars list -n diann-py`
+- Verify R works: `Rscript -e "library(stats); cat('OK\n')"`
+- Reinstall limma: `Rscript -e "BiocManager::install('limma', ask=FALSE)"`
 - Pipeline will automatically use t-test method if limma unavailable

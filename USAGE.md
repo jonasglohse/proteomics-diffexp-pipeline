@@ -74,26 +74,18 @@ Filename,Sample,Condition
 
 ---
 
-### Step 3: Launch Notebook
+### Step 3: Launch JupyterLab
 
 1. Open **Anaconda Prompt**
 2. Run: `conda activate diann-py`
 3. Run: `jupyter lab`
-4. Navigate to your project folder and open this notebook
+4. Navigate to your project folder
 
 ---
 
-### Step 4: Configure Analysis Settings
+### Step 4: Run DIA-NN Search (Notebook 1)
 
-Configure settings following the script's cell structure:
-
-#### From [2] DIA-NN Search Configuration:
-
-**Pipeline Starting Point (MOST IMPORTANT DECISION):**
-| Setting | Options | When to Use |
-|---------|---------|-------------|
-| `STARTING_POINT` | `"raw_files"` (default) | Run DIA-NN search + analysis from scratch |
-|  | `"diann_output"` | Reuse existing DIA-NN output, regenerate analysis only |
+Open `01_diann_runner.py` and edit the configuration cell:
 
 **File Paths (update these):**
 | Setting | What to Change | Example Value |
@@ -101,8 +93,6 @@ Configure settings following the script's cell structure:
 | `DIANN_PATH` | Path to DIA-NN executable | `r"C:\Program Files\DIA-NN\2.2.0\diann.exe"` |
 | `RAW_DIR` | Your raw files folder | `Path(r"C:\Data\PROJECT_NAME\raw")` |
 | `OUT_DIR` | DIA-NN output folder | `Path(r"C:\Data\PROJECT_NAME\diann_output")` |
-| `RESULTS_DIR` | Analysis results folder | `Path(r"C:\Data\PROJECT_NAME\results")` |
-| `DESIGN_PATH` | Your design file | `Path(r"C:\Data\PROJECT_NAME\design\design.csv")` |
 
 **Search Mode Selection (choose ONE):**
 
@@ -127,27 +117,23 @@ LIBRARY_FILE = Path(r"C:\Data\PROJECT_NAME\library\spectral_lib.tsv")
 FASTA_FILE = None
 ```
 
-#### From [3] Downstream Analysis Configuration:
-
-**Quantification Data Source:**
-| Setting | Options | Description |
-|---------|---------|-------------|
-| `QUANT_SOURCE` | `"pg_matrix"` (default) | Use DIA-NN's pg_matrix.tsv (fast, 1%+5% FDR) |
-|  | `"main_report"` | Use main report.parquet (custom FDR control) |
+Run All cells. DIA-NN search takes 10 minutes to several hours depending on dataset size.
 
 ---
 
-### Step 5: Run Analysis
+### Step 5: Run Analysis (Notebook 2)
 
-Execute the notebook:
-- **Option A:** Click Cell → Run All
-- **Option B:** Run cells sequentially with Shift+Enter
+Open `02_two_group_analysis.py` and edit the paths cell:
 
-**Monitor Progress:**
-- Watch console output for progress messages
-- Two-phase structure: **PHASE 1/2: DIA-NN Search** → **PHASE 2/2: Python Analysis**
-- Each step shows duration: `[DONE] Load report (1.4s)`
-- Typical completion time: 10 minutes to several hours depending on dataset size
+| Setting | What to Change | Example Value |
+|---------|----------------|---------------|
+| `DIANN_OUTPUT_DIR` | DIA-NN output from Notebook 1 | `Path(r"C:\Data\PROJECT_NAME\diann_output")` |
+| `DESIGN_PATH` | Your design file | `Path(r"C:\Data\PROJECT_NAME\design\design.csv")` |
+| `RESULTS_DIR` | Analysis results folder | `Path(r"C:\Data\PROJECT_NAME\results")` |
+| `QUANT_SOURCE` | `"pg_matrix"` (default) or `"main_report"` | Data source for quantification |
+
+Run cells **one at a time** with Shift+Enter. Inspect output at each step before proceeding.
+You can re-run the DEA cells (Section 6) with different thresholds without reloading data.
 
 ---
 
@@ -170,14 +156,12 @@ The pipeline also generates `run_manifest.json` in `results/` with complete anal
 
 Adjust these in the configuration cells if needed:
 
-**Core Pipeline Settings:**
+**Notebook 1 Settings (DIA-NN Search):**
 | Parameter | Purpose | Default | Options |
 |-----------|---------|---------|---------|
-| `STARTING_POINT` | Pipeline entry point | `"raw_files"` | `"raw_files"`, `"diann_output"` |
-| `QUANT_SOURCE` | Data source for quantification | `"pg_matrix"` | `"pg_matrix"`, `"main_report"` |
 | `LIBRARY_MODE` | Library generation strategy (library-free only) | `"single_pass"` | `"single_pass"`, `"two_pass"` |
 
-**DIA-NN Search Parameters (applies when STARTING_POINT='raw_files'):**
+**DIA-NN Search Parameters:**
 | Parameter | Purpose | Default | Range/Options |
 |-----------|---------|---------|---------------|
 | `DIANN_THREADS` | CPU cores for DIA-NN | 8 | 1 - 32 |
@@ -187,14 +171,14 @@ Adjust these in the configuration cells if needed:
 | `DIANN_MASS_ACC` | MS2 mass tolerance (ppm) | None (auto) | 10.0-20.0 for high-res |
 | `DIANN_MS1_ACCURACY` | MS1 mass tolerance (ppm) | None (auto) | 4.0-15.0 for high-res |
 
-**Python Analysis Parameters:**
+**Notebook 2 Settings (Analysis):**
 | Parameter | Purpose | Default | Range/Options |
 |-----------|---------|---------|---------------|
+| `QUANT_SOURCE` | Data source for quantification | `"pg_matrix"` | `"pg_matrix"`, `"main_report"` |
 | `FILTERING_FDR` | Python-side FDR (main_report mode only) | 0.01 | 0.001 - 0.05 |
 | `FILTER_PRECURSORS` | Precursor FDR filter (main_report mode only) | False | True/False |
 | `NORMALIZATION_MODE` | Normalization method | `"median"` | `"median"`, `"none"` |
 | `DEA_METHOD` | Statistical method for differential analysis | `"limma"` | `"limma"`, `"ttest"` |
-| `ENABLE_IMPUTATION` | Impute missing values for visualization | True | True/False |
 | `LOG2FC_THRESHOLD` | Fold-change cutoff for significance | 1.0 | 0.5 - 2.0 |
 | `Q_THRESHOLD` | Adjusted p-value cutoff | 0.05 | 0.01 - 0.1 |
 | `REFERENCE_GROUP` | Baseline group for fold change | None | Any condition name |
@@ -206,18 +190,12 @@ The pipeline automatically implements a **dual-path architecture** for missing v
 - **Method:** Left-censored imputation (row_min - 1.8 in log2 space, ~3.5-fold below minimum)
 - **No user configuration needed** - scientifically optimal strategy applied automatically
 
-**Plot Generation Toggles:**
-| Parameter | Purpose | Default |
-|-----------|---------|---------|
-| `PLOT_PCA` | Generate PCA plot | True |
-| `PLOT_CORRELATION` | Generate correlation heatmap | True |
-| `PLOT_HEATMAP` | Generate top proteins heatmap | True |
-| `PLOT_VOLCANO` | Generate static volcano plot | True |
-| `PLOT_VOLCANO_INTERACTIVE` | Generate interactive volcano plot | True |
+**Plot Generation:**
+In Notebook 2, each plot is a separate cell. Run or skip cells as needed — no toggle parameters required.
 
-⚠️ **Note:** When `QUANT_SOURCE="pg_matrix"` (default), `FILTERING_FDR` and `FILTER_PRECURSORS` are ignored. DIA-NN applies fixed 1% global + 5% run-specific FDR. To use custom FDR thresholds, set `QUANT_SOURCE="main_report"`.
+When `QUANT_SOURCE="pg_matrix"` (default), `FILTERING_FDR` and `FILTER_PRECURSORS` are ignored. DIA-NN applies fixed 1% global + 5% run-specific FDR. To use custom FDR thresholds, set `QUANT_SOURCE="main_report"`.
 
-📊 **Statistical Methods:** The pipeline defaults to `DEA_METHOD="limma"` (requires R + rpy2), which uses empirical Bayes moderation for improved statistical power. If R/limma is unavailable, the pipeline automatically falls back to `"ttest"` (scipy t-test). Both methods apply Benjamini-Hochberg FDR correction. See SETUP.md for R installation instructions.
+**Statistical Methods:** The pipeline defaults to `DEA_METHOD="limma"` (requires R + rpy2), which uses empirical Bayes moderation for improved statistical power. If R/limma is unavailable, the pipeline automatically falls back to `"ttest"` (scipy t-test). Both methods apply Benjamini-Hochberg FDR correction. See SETUP.md for R installation instructions.
 
 ---
 
@@ -269,7 +247,7 @@ Both methods are scientifically valid. Limma provides better statistical power w
 
 ### Two-Group Comparisons Only
 - **Current**: Compares exactly 2 experimental conditions
-- **Future**: Multi-group support planned for v5.0.0
+- **Future**: Multi-group and time-series notebooks planned
 
 ### Single-Replicate Analysis
 - **Allowed**: n=1 vs n=1 comparisons are permitted
@@ -339,7 +317,7 @@ Processing time depends on file size, computer specs, and analysis complexity.
 | "Empty matrix after filtering" | Too strict FDR (main_report mode) | Increase FILTERING_FDR to 0.05 or check data quality |
 | "Need exactly 2 conditions" | Wrong condition count | Current version supports pairwise comparisons only |
 | "limma not available" warning | R or limma not installed | Pipeline auto-falls back to t-test. To use limma, see SETUP.md Step 2 |
-| "rpy2 not installed" warning | Python-R bridge missing | Pipeline auto-falls back to t-test. Install: `conda install rpy2 -y` |
+| "rpy2 not installed" warning | Python-R bridge missing | Pipeline auto-falls back to t-test. Install: `pip install rpy2` (not `conda install` — that pulls in broken conda R). Set R_HOME per SETUP.md Step 2 |
 | Out of memory errors | Insufficient RAM | Reduce dataset size or increase system RAM |
 | Very slow processing | High CPU usage | Reduce DIANN_THREADS parameter |
 | "Report does not match RAW files" | Using wrong report | Check STARTING_POINT and paths are correct |

@@ -1,91 +1,93 @@
 # Proteomics Data Analysis Pipeline
 
-## Overview
+Complete DIA-NN proteomics pipeline: raw MS files -> publication-ready statistics
 
-Production pipeline for processing DIA-NN mass spectrometry data into validated statistical reports. Automates data processing, quality control, and visualization for proteomics differential expression analysis.
+**Version**: 5.0.0 (February 2026)
+
+## What This Pipeline Does
+
+- **DIA-NN Integration**: Automated search from raw MS files (Notebook 1)
+- **Statistical Analysis**: R/limma with empirical Bayes or scipy t-test fallback (Notebook 2)
+- **Quality Control**: 14 automated QC and diagnostic plots
+- **Reproducibility**: Complete run manifest and parameter tracking
 
 ## Key Features
 
-### Data Processing & Quality Control
+- Handles missing data scientifically (dual-path: stats preserve NaNs, viz uses imputation)
+- Detects On/Off proteins (complete presence/absence)
+- Atomic R execution (prevents data conversion bugs)
+- Graceful degradation (limma -> t-test fallback if R unavailable)
+- Windows-compatible paths and error handling
 
-- Automated validation of experimental design and data integrity
-- 14 built-in QC plots monitoring data quality, normalization, and reproducibility
-- Robust handling of missing data and technical variation
-- Complete reproducibility tracking via run manifests
+## Project Structure (v5.0.0)
 
-### Statistical Analysis
-
-- Differential expression analysis (limma or t-test)
-- Multiple testing correction (Benjamini–Hochberg FDR)
-- On/Off protein detection for complete presence/absence patterns
-- Publication-ready visualizations (volcano plots, PCA, heatmaps, MA plots)
-
-### Production Ready
-
-- Comprehensive error handling with actionable messages
-- Flexible configuration for different experimental designs
-- Graceful fallbacks when optional dependencies are unavailable
-- Extensive user documentation
-
-## Workflow
-
-1. **Input:** Raw MS files (`.raw`, `.mzML`) or existing DIA-NN outputs
-2. **DIA-NN Search:** Automated peptide/protein identification (optional)
-3. **Data Processing:** Loading, filtering, log2 transformation, normalization
-4. **Quality Control:** Automated QC plots and validation checks
-5. **Statistics:** Differential expression with FDR correction
-6. **Output:** Statistical tables, visualizations, and reproducibility manifest
-
-## Output Files
-
-### Tables (`results/tables/`)
-
-- `matrix_processed.csv` — Quantification matrix
-- `stats.csv` — Statistical results for all proteins
-- `significant_proteins.csv` — Significant hits (`q < 0.05`)
-
-### Quality Control (`results/qc/`)
-
-- Sample identification counts, normalization checks, CV distribution
-- Missing data patterns, dynamic range, p-value diagnostics
-- PCA, correlation heatmap, hierarchical clustering
-
-### Results (`results/figures/`)
-
-- Volcano plots (static + interactive HTML)
-- MA plots, result heatmaps
-
-### Reproducibility
-
-- `run_manifest.json` — Complete parameter and data provenance tracking
-
-## Technology Stack
-
-- **Python:** pandas, numpy, scipy, statsmodels, sklearn, matplotlib, seaborn, plotly  
-- **R (optional):** limma for advanced statistical modeling  
-- **External:** DIA-NN 2.2.0+ for mass spectrometry search
-
-## Documentation
-
-- `SETUP.md` — Installation and environment setup
-- `USAGE.md` — Step-by-step workflow guide
-- `PLOT_GUIDE.md` — QC plot interpretation and troubleshooting
-
-## Requirements
-
-- Python 3.12+
-- Windows 10/11 (64-bit)
-- 16GB RAM minimum
+```
+proteomics-data-analysis-pipeline/
+    pipeline_core/                      # Shared library
+        __init__.py                     # Version + convenience re-exports
+        utils.py                        # Path utils, log2, normalize, impute
+        loading.py                      # Data loading & matrix creation
+        stats.py                        # Limma, t-test, on/off detection
+        plots.py                        # All plotting + export functions
+        diann.py                        # DIA-NN execution
+    01_diann_runner.py                  # Notebook 1: Configure & run DIA-NN
+    02_two_group_analysis.py            # Notebook 2: Two-group differential analysis
+    diann_pipeline_full.py              # Legacy monolithic pipeline (deprecated)
+    design.csv                          # Template design file
+```
 
 ## Quick Start
 
-See `USAGE.md` for detailed instructions. Basic workflow:
+1. **Setup**: [SETUP.md](SETUP.md) - Install dependencies (Python, R, DIA-NN)
+2. **Run DIA-NN**: Open `01_diann_runner.py`, edit config, Run All
+3. **Analyze**: Open `02_two_group_analysis.py`, edit paths, run cells one by one
+4. **Interpret**: [PLOT_GUIDE.md](PLOT_GUIDE.md) - Understand your results
 
-1. Organize project folder with raw files and `design.csv`
-2. Configure parameters in notebook/script
-3. Run pipeline
-4. Review QC plots and statistical results
+### Workflow
+
+**Notebook 1** (`01_diann_runner.py`) - Pipeline style, Run All:
+- Configure DIA-NN search parameters
+- Execute DIA-NN on raw MS files
+
+**Notebook 2** (`02_two_group_analysis.py`) - Exploratory, cell by cell:
+- Load data and design file
+- QC: ID counts, missingness, dynamic range
+- Normalize and inspect
+- PCA, correlation heatmap
+- Differential expression (limma/t-test)
+- Volcano plots, MA plot, heatmaps
+- Export results
+
+## Documentation
+
+- [SETUP.md](SETUP.md) - Installation and environment setup
+- [USAGE.md](USAGE.md) - Daily workflow and configuration guide
+- [PLOT_GUIDE.md](PLOT_GUIDE.md) - QC plots and result interpretation
+
+## Output Structure
+
+```
+results/
+  tables/
+    matrix_processed.csv        # Full quantification matrix (log2, normalized)
+    stats.csv                   # Complete statistics (all proteins)
+    significant_proteins.csv    # Statistically significant (q < 0.05)
+    README_stats.txt            # Auto-generated guide to ResultType column
+  qc/
+    [14 QC plots]               # Quality diagnostics
+  figures/
+    volcano.png                 # Main result visualization
+    ma_plot.png                 # Intensity bias check
+    volcano_interactive.html    # Interactive exploration
+  run_manifest.json             # Complete reproducibility record
+```
+
+## Citation
+
+If you use this pipeline, please cite:
+- DIA-NN: [Demichev et al., Nat Methods 2020](https://doi.org/10.1038/s41592-019-0638-x)
+- limma: [Ritchie et al., Nucleic Acids Res 2015](https://doi.org/10.1093/nar/gkv007)
 
 ## License
 
-CC BY-NC 4.0 — Free for academic/research use
+See [LICENSE.md](LICENSE.md)

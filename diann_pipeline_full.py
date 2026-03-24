@@ -1,4 +1,14 @@
 # %%
+# ==========================================================================
+# DEPRECATION NOTICE (v5.0.0)
+# This monolithic pipeline has been split into:
+#   - 01_diann_runner.py           (DIA-NN search execution)
+#   - 02_two_group_analysis.py     (Two-group differential expression)
+#   - pipeline_core/               (Shared library)
+# This file is kept for reference only. Use the new notebooks instead.
+# ==========================================================================
+
+# %%
 # [1] Imports
 from __future__ import annotations
 import warnings; warnings.filterwarnings("ignore")
